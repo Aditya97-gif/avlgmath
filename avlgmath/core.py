@@ -1,6 +1,7 @@
 import pandas as pd
 import numpy as np
 import sympy as sp
+import math
 
 def nfd(X, Y):
     X = np.asarray(X)
@@ -366,9 +367,6 @@ def taylorfor1():
     pass
 def taylorfor2():
     pass
-def poly2maxmin():
-    pass
-
 
 def Lde(p_coeffs, q_coeffs, y0=0):
     p_coeffs = np.asarray(p_coeffs, dtype=np.float64)
@@ -514,4 +512,166 @@ def jacobi_iter(A, b, n=10, x0=None, tolerance=1e-6):
     }
 
 
+def taylor_1var(f_expr, x0, n, x_eval=None):
+    """
+    Taylor series expansion for single variable function.
+    
+    Approximates f(x) around point x0 using Taylor polynomial of degree n.
+    f(x) ≈ f(x0) + f'(x0)(x-x0) + f''(x0)(x-x0)²/2! + ... + f^(n)(x0)(x-x0)^n/n!
+    
+    Parameters:
+    -----------
+    f_expr : str or sympy expression
+        Function expression as string (e.g., "x**2 + sin(x)") or sympy expression
+    x0 : float
+        Point around which to expand
+    n : int
+        Degree of Taylor polynomial
+    x_eval : float, optional
+        Point at which to evaluate Taylor polynomial. If None, returns symbolic form
+    
+    Returns:
+    --------
+    dict with keys:
+        'series': sympy expression for Taylor polynomial
+        'value': float, value of Taylor approximation at x_eval (if provided)
+        'actual_value': float, actual function value at x_eval (if provided)
+        'error': float, approximation error (if x_eval provided)
+        'center': float, expansion point x0
+        'degree': int, degree of polynomial
+        'terms': list of symbolic terms in the series
+    """
+    x = sp.Symbol('x')
+    
+    # Parse function expression
+    if isinstance(f_expr, str):
+        f = sp.sympify(f_expr)
+    else:
+        f = f_expr
+    
+    # Compute Taylor series
+    taylor_series = f.series(x, x0, n + 1).removeO()
+    
+    # Extract individual terms
+    if taylor_series.is_Add:
+        terms = list(taylor_series.as_ordered_terms())
+    else:
+        terms = [taylor_series]
+    
+    result = {
+        'series': taylor_series,
+        'center': x0,
+        'degree': n,
+        'terms': terms,
+        'method': 'Taylor Series (1 Variable)'
+    }
+    
+    # Evaluate if requested
+    if x_eval is not None:
+        taylor_value = float(taylor_series.subs(x, x_eval))
+        actual_value = float(f.subs(x, x_eval))
+        error = abs(taylor_value - actual_value)
+        
+        result['value'] = taylor_value
+        result['actual_value'] = actual_value
+        result['error'] = error
+    
+    return result
 
+
+def taylor_2var(f_expr, x0, y0, n, x_eval=None, y_eval=None):
+    """
+    Taylor series expansion for two-variable function.
+    
+    Approximates f(x,y) around point (x0, y0) using Taylor polynomial of degree n.
+    f(x,y) ≈ f(x0,y0) + fx(x0,y0)(x-x0) + fy(x0,y0)(y-y0) 
+             + fxx(x0,y0)(x-x0)²/2 + 2fxy(x0,y0)(x-x0)(y-y0)/2 
+             + fyy(x0,y0)(y-y0)²/2 + ...
+    
+    Parameters:
+    -----------
+    f_expr : str or sympy expression
+        Function expression as string (e.g., "x**2 + y**2 + x*y") or sympy expression
+    x0 : float
+        Center point x-coordinate
+    y0 : float
+        Center point y-coordinate
+    n : int
+        Degree of Taylor polynomial
+    x_eval : float, optional
+        Point at which to evaluate Taylor polynomial (x-coordinate)
+    y_eval : float, optional
+        Point at which to evaluate Taylor polynomial (y-coordinate)
+    
+    Returns:
+    --------
+    dict with keys:
+        'series': sympy expression for Taylor polynomial
+        'value': float, value of Taylor approximation at (x_eval, y_eval) (if provided)
+        'actual_value': float, actual function value (if provided)
+        'error': float, approximation error (if evaluation points provided)
+        'center': tuple, expansion point (x0, y0)
+        'degree': int, degree of polynomial
+        'terms': list of symbolic terms with degrees
+        'partial_derivatives': dict of computed partial derivatives
+    """
+    x, y = sp.symbols('x y')
+    
+    # Parse function expression
+    if isinstance(f_expr, str):
+        f = sp.sympify(f_expr)
+    else:
+        f = f_expr
+    
+    # Build Taylor series manually for 2 variables
+    taylor_series = 0
+    partial_derivs = {}
+    term_list = []
+    
+    # Generate all partial derivatives up to degree n
+    for total_degree in range(n + 1):
+        for i in range(total_degree + 1):
+            j = total_degree - i
+            if i + j <= n:
+                # Compute partial derivative ∂^i ∂^j f / ∂x^i ∂y^j
+                deriv = sp.diff(f, x, i, y, j)
+                deriv_at_center = deriv.subs([(x, x0), (y, y0)])
+                
+                # Compute factorial term
+                factorial = math.factorial(i) * math.factorial(j)
+                
+                # Build term: (1/(i!j!)) * f_ij(x0,y0) * (x-x0)^i * (y-y0)^j
+                term = (deriv_at_center / factorial) * (x - x0)**i * (y - y0)**j
+                taylor_series += term
+                
+                # Store for reference
+                partial_derivs[f'f_{"x"*i}{"y"*j}'] = float(deriv_at_center)
+                if i + j > 0:
+                    term_list.append({
+                        'expression': term,
+                        'degree': (i, j),
+                        'coefficient': float(deriv_at_center / factorial)
+                    })
+    
+    taylor_series = sp.simplify(taylor_series)
+    
+    result = {
+        'series': taylor_series,
+        'center': (x0, y0),
+        'degree': n,
+        'terms': term_list,
+        'partial_derivatives': partial_derivs,
+        'method': 'Taylor Series (2 Variables)'
+    }
+    
+    # Evaluate if requested
+    if x_eval is not None and y_eval is not None:
+        taylor_value = float(taylor_series.subs([(x, x_eval), (y, y_eval)]))
+        actual_value = float(f.subs([(x, x_eval), (y, y_eval)]))
+        error = abs(taylor_value - actual_value)
+        
+        result['value'] = taylor_value
+        result['actual_value'] = actual_value
+        result['error'] = error
+    
+    return result

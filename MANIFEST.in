@@ -1,4 +1,0 @@
-recursive-include avlgmath *.py
-include README.md
-include LICENSE
-include requirements.txt

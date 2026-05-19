@@ -1,13 +1,6 @@
-"""
-AVLGMath - Advanced Vector & Linear Algebra / Numerical Methods Library
-
-A high-performance Python library for advanced linear algebra, numerical
-interpolation, numerical integration, matrix operations, and linear system solving.
-"""
-
 __version__ = "1.0.0"
-__author__ = "Your Name"
-__email__ = "your.email@example.com"
+__author__ = "Aditya456"
+__email__ = "adityaprakashpathak9702@gmail.com"
 __license__ = "MIT"
 
 # Import all public functions
@@ -37,6 +30,9 @@ from avlgmath.core import (
     depvec,
     # Differential Equations
     Lde,
+    # Taylor Series
+    taylor_1var,
+    taylor_2var,
 )
 
 __all__ = [
@@ -65,4 +61,7 @@ __all__ = [
     "depvec",
     # Differential Equations
     "Lde",
+    # Taylor Series
+    "taylor_1var",
+    "taylor_2var",
 ]
