@@ -16,6 +16,7 @@ pip install avlgmath
 - **Linear System Solving**: Jacobi iteration method
 - **Vector Analysis**: Dependence checking
 - **Differential Equations**: First-order linear ODE solver
+- **Taylor Series**: Taylor theorem expansions for 1 and 2 variables
 
 ## Quick Start
 
@@ -292,6 +293,68 @@ result = depvec(v)
 p_coeffs = [0, 2]  # 0 + 2x
 q_coeffs = [0, 1]  # 0 + x
 result = Lde(p_coeffs, q_coeffs, y0=1)
+```
+
+---
+
+### Taylor Series Functions
+
+#### `taylor_1var(f_expr, x0, n, x_eval=None)`
+**Taylor Series Expansion - Single Variable**
+
+Computes the Taylor polynomial of degree n for a function around point x₀.
+
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| f_expr | str or sympy expr | Function expression (e.g., "sin(x)", "exp(x)") |
+| x0 | float | Center point for Taylor expansion |
+| n | int | Degree of Taylor polynomial |
+| x_eval | float | Optional point to evaluate Taylor approximation |
+| **Returns** | dict | Symbolic series, value, error, terms |
+
+```python
+# Taylor expansion of sin(x) around x=0
+result = taylor_1var("sin(x)", 0, 5)
+print(result['series'])  # x**5/120 - x**3/6 + x
+
+# Evaluate at x=0.1
+result = taylor_1var("sin(x)", 0, 5, x_eval=0.1)
+print(f"Approximation: {result['value']}")
+print(f"Actual value: {result['actual_value']}")
+print(f"Error: {result['error']}")
+
+# Exponential function
+result = taylor_1var("exp(x)", 0, 4, x_eval=0.5)
+```
+
+#### `taylor_2var(f_expr, x0, y0, n, x_eval=None, y_eval=None)`
+**Taylor Series Expansion - Two Variables**
+
+Computes the Taylor polynomial of degree n for a two-variable function around point (x₀, y₀).
+
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| f_expr | str or sympy expr | Function of x,y (e.g., "x**2 + y**2", "sin(x)*cos(y)") |
+| x0 | float | Center point x-coordinate |
+| y0 | float | Center point y-coordinate |
+| n | int | Degree of Taylor polynomial |
+| x_eval | float | Optional x-coordinate for evaluation |
+| y_eval | float | Optional y-coordinate for evaluation |
+| **Returns** | dict | Symbolic series, partial derivatives, value, error |
+
+```python
+# Taylor expansion of x² + y² + xy around (0,0)
+result = taylor_2var("x**2 + y**2 + x*y", 0, 0, 2)
+print(result['series'])  # x**2 + x*y + y**2
+
+# With evaluation
+result = taylor_2var("x**2 + y**2 + x*y", 0, 0, 2, x_eval=0.1, y_eval=0.1)
+print(f"Taylor value: {result['value']}")  # 0.03
+print(f"Partial derivatives: {result['partial_derivatives']}")
+
+# Two-variable trigonometric function
+result = taylor_2var("sin(x)*cos(y)", 0, 0, 3, x_eval=0.2, y_eval=0.2)
+print(f"Error: {result['error']}")
 ```
 
 ---
