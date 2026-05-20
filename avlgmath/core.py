@@ -513,34 +513,6 @@ def jacobi_iter(A, b, n=10, x0=None, tolerance=1e-6):
 
 
 def taylor_1var(f_expr, x0, n, x_eval=None):
-    """
-    Taylor series expansion for single variable function.
-    
-    Approximates f(x) around point x0 using Taylor polynomial of degree n.
-    f(x) ≈ f(x0) + f'(x0)(x-x0) + f''(x0)(x-x0)²/2! + ... + f^(n)(x0)(x-x0)^n/n!
-    
-    Parameters:
-    -----------
-    f_expr : str or sympy expression
-        Function expression as string (e.g., "x**2 + sin(x)") or sympy expression
-    x0 : float
-        Point around which to expand
-    n : int
-        Degree of Taylor polynomial
-    x_eval : float, optional
-        Point at which to evaluate Taylor polynomial. If None, returns symbolic form
-    
-    Returns:
-    --------
-    dict with keys:
-        'series': sympy expression for Taylor polynomial
-        'value': float, value of Taylor approximation at x_eval (if provided)
-        'actual_value': float, actual function value at x_eval (if provided)
-        'error': float, approximation error (if x_eval provided)
-        'center': float, expansion point x0
-        'degree': int, degree of polynomial
-        'terms': list of symbolic terms in the series
-    """
     x = sp.Symbol('x')
     
     # Parse function expression
@@ -580,41 +552,6 @@ def taylor_1var(f_expr, x0, n, x_eval=None):
 
 
 def taylor_2var(f_expr, x0, y0, n, x_eval=None, y_eval=None):
-    """
-    Taylor series expansion for two-variable function.
-    
-    Approximates f(x,y) around point (x0, y0) using Taylor polynomial of degree n.
-    f(x,y) ≈ f(x0,y0) + fx(x0,y0)(x-x0) + fy(x0,y0)(y-y0) 
-             + fxx(x0,y0)(x-x0)²/2 + 2fxy(x0,y0)(x-x0)(y-y0)/2 
-             + fyy(x0,y0)(y-y0)²/2 + ...
-    
-    Parameters:
-    -----------
-    f_expr : str or sympy expression
-        Function expression as string (e.g., "x**2 + y**2 + x*y") or sympy expression
-    x0 : float
-        Center point x-coordinate
-    y0 : float
-        Center point y-coordinate
-    n : int
-        Degree of Taylor polynomial
-    x_eval : float, optional
-        Point at which to evaluate Taylor polynomial (x-coordinate)
-    y_eval : float, optional
-        Point at which to evaluate Taylor polynomial (y-coordinate)
-    
-    Returns:
-    --------
-    dict with keys:
-        'series': sympy expression for Taylor polynomial
-        'value': float, value of Taylor approximation at (x_eval, y_eval) (if provided)
-        'actual_value': float, actual function value (if provided)
-        'error': float, approximation error (if evaluation points provided)
-        'center': tuple, expansion point (x0, y0)
-        'degree': int, degree of polynomial
-        'terms': list of symbolic terms with degrees
-        'partial_derivatives': dict of computed partial derivatives
-    """
     x, y = sp.symbols('x y')
     
     # Parse function expression
