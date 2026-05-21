@@ -1,7 +1,3 @@
-"""
-Unit tests for AVLGMath library
-"""
-
 import pytest
 import numpy as np
 from avlgmath import (
@@ -12,7 +8,6 @@ from avlgmath import (
 
 
 class TestInterpolation:
-    """Test interpolation methods"""
     
     def test_nfd_table(self):
         """Test Newton forward difference table creation"""
