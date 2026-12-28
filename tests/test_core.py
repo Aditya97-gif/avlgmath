@@ -1,7 +1,7 @@
 import pytest
 import numpy as np
 from avlgmath import (
-    nfd, nfd_interpolate, nbd, nbd_interpolate,
+    nfd, nfd_interpolate, nfdfrom_csv, nbd, nbd_interpolate, nbdfrom_csv,
     lagrangian, ploytrap, polysim,
     matrixmul, rankm, eigenval, jacobi_iter, depvec
 )
@@ -22,15 +22,54 @@ class TestInterpolation:
         X = np.array([0, 1, 2, 3])
         Y = np.array([1, 2, 5, 10])
         y_interp = nfd_interpolate(X, Y, 1.5)
-        assert isinstance(y_interp, (float, np.ndarray))
+        assert y_interp == pytest.approx(3.25)
+
+    @pytest.mark.parametrize("table", [nfd, nbd])
+    def test_difference_layout(self, table):
+        expected = [[1, 1, 2, 0], [2, 3, 2, 0], [5, 5, 0, 0], [10, 0, 0, 0]]
+        np.testing.assert_array_equal(table(range(4), [1, 2, 5, 10]), expected)
+
+    @pytest.mark.parametrize("load", [nfdfrom_csv, nbdfrom_csv])
+    def test_csv(self, load, tmp_path):
+        path = tmp_path / "points.csv"
+        path.write_text("y,other,x\n1,a,0\n2,b,1\n5,c,2\n")
+        np.testing.assert_array_equal(load(path), [[1, 1, 2], [2, 3, 0], [5, 0, 0]])
+
+    @pytest.mark.parametrize("interpolate", [nfd_interpolate, nbd_interpolate])
+    def test_newton_queries(self, interpolate):
+        X = np.array([5., 3., 1., -1.])
+        Y = X**3 - 2*X + 1
+        original = Y.copy()
+        points = np.array([0., 1., 1.5, 3.5, 5.])
+        np.testing.assert_allclose(interpolate(X, Y, points), points**3 - 2*points + 1)
+        np.testing.assert_array_equal(Y, original)
+        assert interpolate(X, Y, 2.).shape == ()
+
+    @pytest.mark.parametrize("interpolate", [nfd_interpolate, nbd_interpolate])
+    @pytest.mark.parametrize("X,Y", [([1], [2]), ([1, 1], [2, 3]), ([0, 1], [0])])
+    def test_invalid_newton_samples(self, interpolate, X, Y):
+        with pytest.raises(ValueError):
+            interpolate(X, Y, 1.5)
     
     def test_lagrangian_basic(self):
         """Test Lagrangian interpolation"""
         X = np.array([1, 2, 3])
         Y = np.array([2, 3, 5])
         result = lagrangian(X, Y)
-        assert 'evaluate' in result
-        assert 'polynomial' in result
+        np.testing.assert_allclose(result['coefficients'], [0.5, -0.5, 2])
+        np.testing.assert_allclose(result['polynomial'](X), Y)
+        assert result['evaluate'](1.5) == pytest.approx(2.375)
+
+    def test_lagrangian_irregular_points(self):
+        X = np.array([3., -2., 0., 0.5])
+        Y = 2*X**3 + X - 4
+        result = lagrangian(X, Y)
+        np.testing.assert_allclose(result['coefficients'], [2, 0, 1, -4], atol=1e-12)
+        np.testing.assert_allclose(result['y_points'], 2*X**3 + X - 4)
+
+    def test_lagrangian_repeated_points(self):
+        with pytest.raises(ValueError, match="distinct"):
+            lagrangian([1, 1], [1, 2])
 
 
 class TestNumericalIntegration:
@@ -41,14 +80,15 @@ class TestNumericalIntegration:
         coeffs = [1, 0, 1]  # x^2 + 1
         result = ploytrap(coeffs, a=0, b=2, n=100)
         assert isinstance(result, (float, np.floating))
-        # Integral of x^2+1 from 0 to 2 = 2 + 2/3 ≈ 2.667
-        assert 2.5 < result < 2.8
+        # Exact integral is 14/3. The trapezoidal error for x² is (b-a)h²/6.
+        assert result == pytest.approx(14/3 + 2*(2/100)**2/6)
     
     def test_simpson_basic(self):
         """Test Simpson's 1/3 rule"""
         coeffs = [1, 0, 1]  # x^2 + 1
         result = polysim(coeffs, a=0, b=2, n=100)
         assert isinstance(result, (float, np.floating))
+        assert result == pytest.approx(14/3)
 
 
 class TestMatrixOperations:
@@ -84,14 +124,21 @@ class TestLinearSystems:
         A = np.array([[4, -1], [-1, 3]], dtype=float)
         b = np.array([7, 5], dtype=float)
         result = jacobi_iter(A, b, n=50, tolerance=1e-6)
-        assert 'solution' in result
-        assert 'converged' in result
-        # Solution should be approximately [2, 1]
-        np.testing.assert_array_almost_equal(result['solution'], [2, 1], decimal=1)
+        assert result['converged']
+        np.testing.assert_allclose(result['solution'], np.linalg.solve(A, b), atol=1e-6)
+        assert result['residual'] < 1e-6
+        history = result['iterations_history']
+        assert len(history) == result['num_iterations'] + 1
+        np.testing.assert_allclose(history[1], [7/4, 5/3])
+        assert not np.shares_memory(history[-1], result['solution'])
+        np.testing.assert_array_equal(A, [[4, -1], [-1, 3]])
 
 
 class TestVectorAnalysis:
     """Test vector analysis"""
+
+    def test_list_input(self):
+        assert depvec([[1, 0], [0, 1]])['rank'] == 2
     
     def test_dependent_vectors(self):
         """Test dependence checking"""

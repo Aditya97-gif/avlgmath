@@ -1,10 +1,10 @@
 [build-system]
-requires = ["setuptools>=45", "wheel"]
+requires = ["setuptools>=61", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "avlgmath"
-version = "1.0.0"
+dynamic = ["version"]
 description = "Advanced Vector & Linear Algebra / Numerical Methods Library"
 readme = "README.md"
 requires-python = ">=3.8"
@@ -49,3 +49,10 @@ sympy = ["sympy>=1.9"]
 "Bug Tracker" = "https://github.com/Aditya97-gif/avlgmath/issues"
 "Documentation" = "https://github.com/Aditya97-gif/avlgmath/wiki"
 "Source Code" = "https://github.com/Aditya97-gif/avlgmath"
+
+
+[tool.setuptools]
+packages = ["avlgmath"]
+
+[tool.setuptools.dynamic]
+version = {attr = "avlgmath.__version__"}

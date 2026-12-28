@@ -8,6 +8,16 @@ A high-performance Python library for advanced linear algebra, numerical interpo
 pip install avlgmath
 ```
 
+For Taylor series and the `Lde` solver, install the SymPy extra with
+`pip install "avlgmath[sympy]"`.
+
+## Changes in 1.0.1
+
+- Newton interpolation now uses a single column of differences and accepts multiple query points in one call.
+- Lagrange interpolation returns a NumPy polynomial on NumPy 2.x.
+- Jacobi iteration allocates fewer temporary arrays.
+- Pandas and SymPy load only when a CSV or symbolic function needs them.
+
 ## Features
 
 - **Interpolation Methods**: Newton Forward/Backward Difference, Lagrangian
@@ -74,7 +84,7 @@ table = nfd(X, Y)
 ```python
 X = np.array([0, 1, 2, 3])
 Y = np.array([1, 2, 5, 10])
-y_at_1_5 = nfd_interpolate(X, Y, 1.5)  # ≈ 3.375
+y_at_1_5 = nfd_interpolate(X, Y, 1.5)  # 3.25
 ```
 
 #### `nfdfrom_csv(path)`
@@ -253,7 +263,7 @@ result = eigenval(A)
 A = np.array([[4, -1], [-1, 3]], dtype=float)
 b = np.array([7, 5], dtype=float)
 result = jacobi_iter(A, b, n=20, tolerance=1e-6)
-print(result['solution'])  # [2., 1.]
+print(result['solution'])  # approximately [2.363636, 2.454545]
 print(result['converged'])  # True
 ```
 
@@ -365,16 +375,16 @@ print(f"Error: {result['error']}")
 numpy>=1.20
 pandas>=1.3
 scipy>=1.7
-sympy>=1.9
 ```
+
+Symbolic functions also require SymPy 1.9 or later.
 
 ## Performance Notes
 
-- All functions use NumPy with BLAS/LAPACK backends
-- Matrix operations: O(n³) for multiplication
-- Interpolation: O(n) per evaluation
-- Jacobi iteration: O(n²) per iteration
-- Simpson's rule: ~100x more accurate than trapezoidal
+- Building a full Newton difference table takes O(n²) time and space.
+- Interpolating one point with `nfd_interpolate` or `nbd_interpolate` takes O(n²) time and O(n) extra space. Pass an array of query points to reuse the differences.
+- `lagrangian` builds the polynomial in O(n²) time. Each subsequent evaluation takes O(n) time.
+- Dense Jacobi iteration takes O(n²) time per iteration.
 
 ## Error Handling
 

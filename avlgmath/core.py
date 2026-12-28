@@ -1,86 +1,65 @@
-import pandas as pd
-import numpy as np
-import sympy as sp
 import math
 
+import numpy as np
+
+
 def nfd(X, Y):
-    X = np.asarray(X)
-    Y = np.asarray(Y)
+    """Build a forward difference table with one column per order."""
     n = len(Y)
-    table = np.zeros((n, n))
+    table = np.zeros((n, n), order="F")
     table[:, 0] = Y
     for j in range(1, n):
-        for i in range(n - j):
-            table[i, j] = table[i+1, j-1] - table[i, j-1]
-    
+        previous = table[:n - j + 1, j - 1]
+        np.subtract(previous[1:], previous[:-1], out=table[:n - j, j])
     return table
-
-
-def nfd_interpolate(X, Y, x):
-    
-    X = np.asarray(X)
-    Y = np.asarray(Y)
-    table = nfd(X, Y)
-    h = X[1] - X[0] 
-    p = (x - X[0]) / h
-    
-    result = table[0, 0]
-    for j in range(1, len(Y)):
-        coeff = 1
-        for k in range(j):
-            coeff *= (p - k) / (k + 1)
-        result += coeff * table[0, j]
-    
-    return np.asarray(result)
-
-
-def nfdfrom_csv(path):
-    df = pd.read_csv(path)
-    X = np.array(df['x'])
-    Y = np.array(df['y'])
-    return nfd(X, Y)
 
 
 def nbd(X, Y):
-    X = np.asarray(X)
-    Y = np.asarray(Y)
-    n = len(Y)
-    table = np.zeros((n, n))
-    table[:, 0] = Y
-    
-    
-    for j in range(1, n):
-        for i in range(n - j):
-            table[i, j] = table[i+1, j-1] - table[i, j-1]
-    
-    return table
+    """Backward differences use the same table, read from the trailing edge."""
+    return nfd(X, Y)
 
 
-def nbd_interpolate(X, Y, x):
-    X = np.asarray(X)
-    Y = np.asarray(Y)
-    table = nbd(X, Y)
-    n = len(Y)
-    h = X[1] - X[0]  
-    p = (x - X[n-1]) / h  
-    
-    result = table[n-1, 0]
-    for j in range(1, n):
-        
-        coeff = 1
-        for k in range(j):
-            coeff *= (p + k) / (k + 1)
-        result += coeff * table[n-1-j, j]
-    
+def _newton_interpolate(X, Y, x, *, backward):
+    X = np.asarray(X, dtype=float)
+    differences = np.array(Y, dtype=float, copy=True)
+    if X.ndim != 1 or differences.ndim != 1 or X.size != differences.size or X.size < 2:
+        raise ValueError("X and Y must be 1D arrays of equal length with at least 2 points")
+
+    h = X[1] - X[0]
+    if h == 0:
+        raise ValueError("Interpolation points must have nonzero spacing")
+
+    edge = -1 if backward else 0
+    step = 1 if backward else -1
+    p = (np.asarray(x) - X[edge]) / h
+    result = differences[edge]
+    coefficient = 1.0
+    # Only one column is needed at a time. Keep the caller's Y unchanged.
+    for order in range(1, len(X)):
+        np.subtract(differences[1:], differences[:-1], out=differences[:-1])
+        differences = differences[:-1]
+        coefficient = coefficient * ((p + step * (order - 1)) / order)
+        result = result + coefficient * differences[edge]
     return np.asarray(result)
 
 
-def nbdfrom_csv(path):
-    df = pd.read_csv(path)
-    X = np.array(df['x'])
-    Y = np.array(df['y'])
-    return nbd(X, Y)
+def nfd_interpolate(X, Y, x):
+    return _newton_interpolate(X, Y, x, backward=False)
 
+
+def nbd_interpolate(X, Y, x):
+    return _newton_interpolate(X, Y, x, backward=True)
+
+
+def nfdfrom_csv(path):
+    import pandas as pd
+
+    df = pd.read_csv(path, usecols=["x", "y"])
+    return nfd(df["x"], df["y"])
+
+
+def nbdfrom_csv(path):
+    return nfdfrom_csv(path)
 
 
 def matrixmul(A, B):
@@ -147,23 +126,20 @@ def lagrangian(X, Y):
         raise ValueError("X values must be distinct (no duplicates)")
     
     n = len(X)
-    
+    # Build the unique interpolant in Newton form using divided differences.
+    divided = Y.copy()
+    for order in range(1, n):
+        divided[order:] = np.diff(divided[order - 1:]) / (X[order:] - X[:-order])
+
+    # Expand nested multiplication into descending powers for the poly1d API.
     coeffs = np.zeros(n)
-    
-    for i in range(n):
-        L_i = np.poly1d([1])
-        
-        for j in range(n):
-            if i != j:
-                factor = np.poly1d([1, -X[j]]) / (X[i] - X[j])
-                L_i = L_i * factor
-        
-        if i == 0:
-            poly = Y[i] * L_i
-        else:
-            poly = poly + Y[i] * L_i
-    
-    
+    coeffs[0] = divided[-1]
+    for size in range(1, n):
+        i = n - size - 1
+        coeffs[1:size + 1] -= X[i] * coeffs[:size]
+        coeffs[size] += divided[i]
+    poly = np.poly1d(coeffs)
+
     return {
         'type': 'Lagrangian Interpolation',
         'polynomial': poly,
@@ -369,6 +345,8 @@ def taylorfor2():
     pass
 
 def Lde(p_coeffs, q_coeffs, y0=0):
+    import sympy as sp
+
     p_coeffs = np.asarray(p_coeffs, dtype=np.float64)
     q_coeffs = np.asarray(q_coeffs, dtype=np.float64)
     
@@ -377,10 +355,6 @@ def Lde(p_coeffs, q_coeffs, y0=0):
     
     
     x = sp.Symbol('x')
-    
-    
-    p_poly = np.poly1d(p_coeffs[::-1])
-    q_poly = np.poly1d(q_coeffs[::-1])
     
     
     p_expr = sp.Poly(p_coeffs[::-1], x).as_expr()
@@ -421,7 +395,7 @@ def Lde(p_coeffs, q_coeffs, y0=0):
 
 
 def depvec(vectors):
-    s = np.asarray(vectors, dtype=np.float64)
+    vectors = np.asarray(vectors)
     
     if vectors.ndim == 1:
         raise ValueError("Input must be 2D array (multiple vectors) or list of vectors")
@@ -467,7 +441,8 @@ def jacobi_iter(A, b, n=10, x0=None, tolerance=1e-6):
     m = A.shape[0]
     
     
-    if np.any(np.abs(np.diag(A)) < 1e-10):
+    diagonal = np.diag(A)
+    if np.any(np.abs(diagonal) < 1e-10):
         raise ValueError("Matrix has zero diagonal elements - Jacobi method may not converge")
     
     
@@ -477,29 +452,23 @@ def jacobi_iter(A, b, n=10, x0=None, tolerance=1e-6):
         x = np.asarray(x0, dtype=np.float64)
     
    
-    D = np.diag(np.diag(A))  
-    L_U = A - D 
-    D_inv = 1.0 / np.diag(A) 
-    
-   
+    off_diagonal = A.copy()
+    np.fill_diagonal(off_diagonal, 0)
+    inverse_diagonal = 1.0 / diagonal
+
     iterations = [x.copy()]
-    
-   
-    for iteration in range(n):
-        x_new = (b - L_U @ x) * D_inv
+    converged = False
+    for _ in range(n):
+        x_new = (b - off_diagonal @ x) * inverse_diagonal
         error = np.linalg.norm(x_new - x)
-        iterations.append(x_new.copy())
-        
+        iterations.append(x_new)
+        x = x_new
         if error < tolerance:
-            x = x_new
             converged = True
             break
-        
-        x = x_new
-    else:
-        converged = False
-    
-    
+
+    # Keep the returned solution independent of the history.
+    x = x.copy()
     residual = np.linalg.norm(A @ x - b)
     
     return {
@@ -513,6 +482,8 @@ def jacobi_iter(A, b, n=10, x0=None, tolerance=1e-6):
 
 
 def taylor_1var(f_expr, x0, n, x_eval=None):
+    import sympy as sp
+
     x = sp.Symbol('x')
     
     # Parse function expression
@@ -552,6 +523,8 @@ def taylor_1var(f_expr, x0, n, x_eval=None):
 
 
 def taylor_2var(f_expr, x0, y0, n, x_eval=None, y_eval=None):
+    import sympy as sp
+
     x, y = sp.symbols('x y')
     
     # Parse function expression
